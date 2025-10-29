@@ -1,68 +1,195 @@
-import os
-import streamlit as st
+# app.py
+import os, time, requests, math, tldextract
 import pandas as pd
-from data_sources import load_recent_cves, load_kev_json, load_advisories
-from transforms import cves_to_df, kev_to_df, advisories_to_df
-from visuals import line_cves_over_time, bar_severity, bar_top_vendors
+import streamlit as st
+from datetime import datetime, timedelta, timezone
+from dotenv import load_dotenv
 
-st.set_page_config(page_title="CyTrend — Cybersecurity Trends", layout="wide")
-st.title("🔒 CyTrend — Cybersecurity Trends")
-st.caption("Public data, ethical use only. This dashboard is for education and research.")
+load_dotenv()
+OTX_KEY = os.getenv("OTX_API_KEY")
+IPINFO_TOKEN = os.getenv("IPINFO_TOKEN")
 
-# --- Load config ---
-settings = {"api": {}, "feeds": {"urls": []}}
-if os.path.exists("settings.toml"):
+BASE = "https://otx.alienvault.com/api/v1"
+HEADERS = {"X-OTX-API-KEY": OTX_KEY or "", "User-Agent": "CommonThreatsRT/1.0"}
+
+st.set_page_config(page_title="Common Threats — Live", layout="wide")
+st.title("🔴 Common Threats — Near-Real-Time (OTX)")
+st.caption("Counts from latest OTX pulses. Refresh interval is configurable below. No binaries fetched; IoCs only.")
+
+# --------------------------
+# Fetch latest pulses + IoCs
+# --------------------------
+def get_pulses_page(page: int = 1):
+    # Public 'pulses' lists newest first. If you're authenticated, you can also use /pulses/subscribed
+    url = f"{BASE}/pulses?page={page}"
+    r = requests.get(url, headers=HEADERS, timeout=20)
+    r.raise_for_status()
+    return r.json()
+
+@st.cache_data(ttl=60)
+def fetch_iocs(hours_back: int = 24, max_pages: int = 5) -> pd.DataFrame:
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
+    rows = []
+    for p in range(1, max_pages + 1):
+        data = get_pulses_page(page=p)
+        results = data.get("results", [])
+        if not results:
+            break
+        for pulse in results:
+            # Try modified then created
+            ts_str = pulse.get("modified") or pulse.get("created")
+            if not ts_str:
+                continue
+            try:
+                ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+            except Exception:
+                continue
+            # Stop if pulse older than cutoff (pages are time-sorted)
+            if ts < cutoff:
+                return pd.DataFrame(rows)
+
+            tags = pulse.get("tags") or []
+            pulse_id = pulse.get("id")
+            author = (pulse.get("author") or {}).get("username")
+            for ind in pulse.get("indicators", []):
+                indicator = ind.get("indicator")
+                itype = (ind.get("type") or "").lower()
+                first_seen = ind.get("firstSeen")
+                last_seen  = ind.get("lastSeen")
+
+                rows.append({
+                    "pulse_id": pulse_id,
+                    "pulse_time": ts,
+                    "author": author,
+                    "indicator": indicator,
+                    "indicator_type": itype,
+                    "tags": ", ".join(tags) if tags else None,
+                    "first_seen": first_seen,
+                    "last_seen": last_seen
+                })
+    return pd.DataFrame(rows)
+
+def enrich_ipinfo(ip: str):
+    if not IPINFO_TOKEN:
+        return None, None, None
     try:
-        import tomllib  # Python 3.11+
-        with open("settings.toml", "rb") as f:
-            settings = tomllib.load(f)
-    except ImportError:
-        # Fallback for Python < 3.11
-        import tomli
-        with open("settings.toml", "rb") as f:
-            settings = tomli.load(f)
+        r = requests.get(f"https://ipinfo.io/{ip}/json?token={IPINFO_TOKEN}", timeout=8)
+        if r.status_code != 200:
+            return None, None, None
+        j = r.json()
+        country = j.get("country")
+        org = j.get("org")
+        asn = (org.split()[0] if isinstance(org, str) and org.startswith("AS") else None)
+        return country, org, asn
+    except Exception:
+        return None, None, None
 
-# --- Side panel ---
-st.sidebar.header("Data Sources")
-show_cves = st.sidebar.checkbox("Recent CVEs", True)
-show_kev = st.sidebar.checkbox("Known Exploited Vulns (KEV)", True)
-show_adv = st.sidebar.checkbox("Advisories", True)
+def extract_domain(url_or_domain: str):
+    try:
+        ext = tldextract.extract(url_or_domain)
+        if not ext.domain:
+            return None
+        return ".".join([p for p in [ext.domain, ext.suffix] if p])
+    except Exception:
+        return None
 
-# --- CVEs ---
-if show_cves:
-    st.subheader("Recent Vulnerabilities (CVEs)")
-    cves_raw = load_recent_cves(settings.get("api", {}).get("nvd_api_key"))
-    cves_df = cves_to_df(cves_raw)
+# --------------------------
+# UI Controls
+# --------------------------
+col1, col2, col3 = st.columns([1,1,2])
+with col1:
+    hours = st.slider("Look-back window (hours)", 1, 72, 24)
+with col2:
+    max_pages = st.slider("Max pages to pull", 1, 15, 6)
+with col3:
+    st.write("**Refresh:** Data cache auto-expires every 60s. Use the button to force refresh.")
+if st.button("🔁 Force refresh now"):
+    fetch_iocs.clear()
 
-    col1, col2 = st.columns(2)
-    fig1 = line_cves_over_time(cves_df)
-    fig2 = bar_severity(cves_df)
-    if fig1: col1.plotly_chart(fig1, use_container_width=True)
-    if fig2: col2.plotly_chart(fig2, use_container_width=True)
+# --------------------------
+# Load + preprocess
+# --------------------------
+df = fetch_iocs(hours_back=hours, max_pages=max_pages)
+st.subheader(f"Fetched indicators: {len(df)}")
+st.caption("Source: OTX public pulses (time-sorted). Auth key used for header if provided.")
 
-    fig3 = bar_top_vendors(cves_df, n=8)
-    if fig3: st.plotly_chart(fig3, use_container_width=True)
+if df.empty:
+    st.info("No indicators in the selected window. Increase look-back or pages.")
+    st.stop()
 
-    st.dataframe(cves_df.sort_values("published", ascending=False).head(50))
+# Optional quick enrichment for IP indicators (kept light)
+want_geo = st.toggle("Enrich IPs with ipinfo (country/ASN)", value=False, help="Uses IPINFO_TOKEN if set; may slow things slightly.")
+if want_geo:
+    ips = df[df["indicator_type"].str.contains("ip", na=False)].copy()
+    if not ips.empty:
+        countries, orgs, asns = [], [], []
+        for ip in ips["indicator"]:
+            c, o, a = enrich_ipinfo(ip)
+            countries.append(c); orgs.append(o); asns.append(a)
+        ips["country"] = countries; ips["asn"] = asns; ips["org"] = orgs
+        df = df.merge(ips[["indicator", "country", "asn", "org"]], on="indicator", how="left")
 
-# --- KEV ---
-if show_kev:
-    st.subheader("Known Exploited Vulnerabilities (KEV)")
-    kev_url = st.text_input("KEV JSON URL (leave blank to use sample)", "")
-    kev_raw = load_kev_json(kev_url or None)
-    kev_df = kev_to_df(kev_raw)
-    st.dataframe(kev_df.sort_values("dateAdded", ascending=False).head(50))
+# Light normalization for URL/domain counts
+is_url = df["indicator_type"].str.contains("url", na=False)
+df.loc[is_url, "domain"] = df.loc[is_url, "indicator"].apply(extract_domain)
 
-# --- Advisories ---
-if show_adv:
-    st.subheader("Vendor Advisories")
-    feeds = settings.get("feeds", {}).get("urls", [])
-    feed_list = st.text_area("Feed URLs (one per line)", value="\n".join(feeds))
-    feed_urls = [u.strip() for u in feed_list.splitlines() if u.strip()]
-    adv = advisories_to_df(load_advisories(feed_urls)) if feed_urls else pd.DataFrame()
-    if not adv.empty:
-        st.dataframe(adv.sort_values("published", ascending=False).head(100))
+# --------------------------
+# KPIs
+# --------------------------
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Unique indicators", df["indicator"].nunique())
+k2.metric("Indicator types", df["indicator_type"].nunique())
+k3.metric("Unique pulses", df["pulse_id"].nunique())
+k4.metric("Time span", f"{df['pulse_time'].min().strftime('%Y-%m-%d %H:%M')} → {df['pulse_time'].max().strftime('%Y-%m-%d %H:%M')} UTC")
+
+# --------------------------
+# "Most common right now" views
+# --------------------------
+st.markdown("### Top Indicator Types")
+top_types = (df
+             .groupby("indicator_type", dropna=True)
+             .size()
+             .reset_index(name="count")
+             .sort_values("count", ascending=False)
+             .head(10))
+st.bar_chart(top_types.set_index("indicator_type"))
+
+st.markdown("### Top Malware/Threat Tags (from pulses)")
+tags_series = (df["tags"].dropna()
+               .str.split(",")
+               .explode()
+               .str.strip())
+top_tags = (tags_series[tags_series != ""]
+            .value_counts()
+            .reset_index())
+top_tags.columns = ["tag","count"]
+st.bar_chart(top_tags.set_index("tag").head(15))
+
+c1, c2 = st.columns(2)
+with c1:
+    st.markdown("### Top Domains (from URLs)")
+    dom = (df.dropna(subset=["domain"])
+             .groupby("domain")
+             .size()
+             .reset_index(name="count")
+             .sort_values("count", ascending=False)
+             .head(15))
+    st.dataframe(dom, use_container_width=True)
+with c2:
+    st.markdown("### Top IP Countries (if enriched)")
+    if "country" in df.columns:
+        cc = (df.dropna(subset=["country"])
+                .groupby("country")
+                .size()
+                .reset_index(name="count")
+                .sort_values("count", ascending=False)
+                .head(15))
+        st.dataframe(cc, use_container_width=True)
     else:
-        st.info("Add some feed URLs in settings.toml or here to view advisories.")
+        st.info("Enable enrichment to see country breakdown.")
 
-st.caption("© 2025 CyTrend. MIT License. Built for portfolio demonstration.")
+st.markdown("### Latest Indicators")
+st.dataframe(df.sort_values("pulse_time", ascending=False)
+               .head(250)
+               .loc[:, ["pulse_time","indicator_type","indicator","tags","country","asn"]],
+            use_container_width=True)

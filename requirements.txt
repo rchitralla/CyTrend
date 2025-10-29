@@ -2,6 +2,5 @@ streamlit
 pandas
 requests
 python-dateutil
-plotly
-pyyaml
-feedparser
+python-dotenv
+tldextract

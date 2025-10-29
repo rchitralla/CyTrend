@@ -1,18 +1,20 @@
-# CyTrend — Cybersecurity Trends Dashboard
+# CyTrend — Near-Real-Time Threat Intelligence Dashboard
 
-A Streamlit dashboard that visualizes live(ish) cybersecurity trends from public sources. Built to showcase practical security engineering + data skills, with clean architecture and a strong README so it shines on GitHub and LinkedIn.
+A Streamlit dashboard that visualizes **near-real-time cybersecurity threat indicators** from AlienVault OTX (Open Threat Exchange). Built to showcase practical security engineering + data skills, with clean architecture and ethical use principles.
 
 ---
 
 ## ✨ Features
 
-* **Vuln Trends**: Recent CVEs by week, severity distribution, top vendors/products.
-* **Exploitation Signals**: Highlights entries from a Known Exploited Vulnerabilities (KEV) catalog.
-* **Advisories**: Pulls security advisories from vendor RSS feeds (optional list).
-* **Indicators** *(optional)*: Trending abusive IPs/domains when an API key is provided.
-* **Reproducible**: Works out-of-the-box with public data; upgrades when API keys present.
+* **Live Threat Indicators**: Fetches latest IoCs (IPs, domains, URLs, hashes) from OTX public pulses
+* **Threat Tag Analysis**: Identifies trending malware families and threat types
+* **Domain Intelligence**: Extracts and analyzes domains from URL indicators
+* **IP Geolocation**: Optional enrichment with country and ASN data via IPInfo
+* **Auto-Refresh**: Configurable time window with automatic cache expiration
+* **Configurable Lookback**: Analyze threats from last 1-72 hours
+* **Reproducible**: Works with public OTX data; enhanced with API keys
 
-> Ethical use only. For learning/research on your own data or public datasets.
+> **Ethical use only.** For learning, research, and defensive security on authorized systems.
 
 ---
 
@@ -20,137 +22,234 @@ A Streamlit dashboard that visualizes live(ish) cybersecurity trends from public
 
 ```
 cytrend/
-├─ app.py                  # Streamlit UI
-├─ data_sources.py         # Fetch/parse functions per source
-├─ transforms.py           # Normalization + feature engineering
-├─ visuals.py              # Plotly chart builders
-├─ settings.toml           # Config (API keys, feed lists)
-├─ sample_data/            # Fallback JSON/CSV for offline/demo
-│  ├─ cisa_kev_sample.json
-│  └─ cves_sample.json
-├─ requirements.txt
-└─ README.md               # This file (adapt and publish)
+├─ app.py                  # Streamlit UI with OTX integration
+├─ .env.example            # Template for API keys
+├─ requirements.txt        # Python dependencies
+├─ Dockerfile              # Container configuration
+├─ .gitignore              # Git ignore rules
+└─ README.md               # This file
 ```
 
 ---
 
 ## ⚙️ Quickstart
 
+### 1. Install Dependencies
+
 ```bash
 pip install -r requirements.txt
+```
+
+### 2. Configure API Keys (Optional)
+
+Copy `.env.example` to `.env` and add your API keys:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+```env
+OTX_API_KEY=your_otx_api_key_here
+IPINFO_TOKEN=your_ipinfo_token_here
+```
+
+**API Keys:**
+- **OTX API Key** (optional): Sign up at [otx.alienvault.com](https://otx.alienvault.com/) for higher rate limits
+- **IPInfo Token** (optional): Sign up at [ipinfo.io](https://ipinfo.io/) for IP geolocation enrichment
+
+### 3. Run the Dashboard
+
+```bash
 streamlit run app.py
 ```
 
-* Add API keys in `settings.toml` (optional). Without keys, the app uses public endpoints and `sample_data/`.
-* To containerize, see the Dockerfile snippet below.
-
----
-
-## 🔑 Data Sources (public-first)
-
-* **CVEs (NVD)**: Fetch recent CVEs and severities. If API limits apply, fall back to a small rolling window or `sample_data/cves_sample.json`.
-* **Known Exploited Vulns (KEV)**: Parse KEV JSON (date added, vendor/product, CVE).
-* **Advisories (RSS/Atom)**: Vendor feeds (e.g., Microsoft MSRC, GitHub Security, CERT). Configure in `settings.toml`.
-* **Indicators (optional)**: AbuseIPDB/OTX lookups if keys provided.
-
-> Use reasonable caching (on-disk or Streamlit cache) to avoid rate limiting and speed up the UI.
+The dashboard will open at `http://localhost:8501`
 
 ---
 
 ## 🐳 Docker Usage
 
-Build and run the dashboard in a container:
+Build and run in a container:
 
 ```bash
 docker build -t cytrend .
-docker run -p 8501:8501 cytrend
+docker run -p 8501:8501 --env-file .env cytrend
 ```
 
-Then open http://localhost:8501 in your browser.
+Then open `http://localhost:8501` in your browser.
+
+---
+
+## 🔑 Data Sources
+
+* **AlienVault OTX**: Public threat intelligence pulses containing indicators of compromise (IoCs)
+  - IPs, domains, URLs, file hashes
+  - Malware tags and threat classifications
+  - Community-contributed threat intelligence
+
+* **IPInfo** (optional): IP geolocation and ASN enrichment
+  - Country codes
+  - Organization names
+  - Autonomous System Numbers (ASN)
 
 ---
 
 ## 📦 Requirements
 
-```txt
+```
 streamlit
 pandas
 requests
 python-dateutil
-plotly
-pyyaml
-feedparser
+python-dotenv
+tldextract
 ```
 
 ---
 
-## 🔧 Configuration
+## 🎯 Dashboard Features
 
-Edit `settings.toml` to add API keys and RSS feeds:
+### Key Metrics
+- Unique indicator count
+- Indicator types distribution
+- Pulse count and authors
+- Time span of analyzed data
 
-```toml
-[api]
-nvd_api_key = ""         # optional
-abuseipdb_key = ""       # optional
+### Visualizations
+- **Top Indicator Types**: Bar chart of most common IoC types (IP, domain, URL, hash)
+- **Threat Tags**: Top malware families and threat classifications
+- **Domain Analysis**: Most frequently seen malicious domains
+- **Geolocation**: Country distribution of malicious IPs (when enriched)
+- **Latest Indicators**: Real-time table of newest IoCs
 
-[feeds]
-# Add any RSS/Atom vendor/security feeds you care about
-urls = [
-  "https://example.com/security/rss",
-  "https://another.example/advisories.atom"
-]
-```
+### Controls
+- **Look-back Window**: 1-72 hours of historical data
+- **Max Pages**: Control API pagination (1-15 pages)
+- **Force Refresh**: Manual cache invalidation
+- **IP Enrichment Toggle**: Enable/disable geolocation lookups
 
 ---
 
 ## 🚦 Ethics & Safety
 
-* Only use public data or your own environment.
-* Don't scan anything you don't own/operate.
-* Keep API keys secure (env vars / `.env` / GitHub secrets).
+* **Authorized Use Only**: Only analyze threats relevant to systems you own/operate
+* **No Offensive Operations**: This tool is for defensive security and research
+* **Respect Rate Limits**: Use API keys to avoid service disruption
+* **Secure Credentials**: Never commit `.env` files or API keys to version control
+* **Educational Purpose**: Built for portfolio demonstration and learning
 
 ---
 
-## 📌 Portfolio Tips
+## 📈 Technical Highlights
 
-* Screenshot the dashboard's tabs and add them to the README.
-* Publish a short Loom demo.
-* Post a LinkedIn recap: goals, decisions, trade‑offs, and a mini‑roadmap.
+**Data Engineering:**
+- Efficient pagination and time-based filtering
+- Caching with TTL to minimize API calls
+- Domain extraction from URLs using `tldextract`
+- Optional IP enrichment with rate limiting
 
----
+**Architecture:**
+- Clean separation of data fetching and presentation
+- Error handling for API failures
+- Configurable time windows and data volume
+- Streamlit caching for performance
 
-## 🧪 Sample Data
-
-The `sample_data/` directory contains minimal sample JSON files for offline/demo use:
-
-* `cisa_kev_sample.json` - Sample Known Exploited Vulnerabilities
-* `cves_sample.json` - Sample CVE data
-
-These files allow the dashboard to work without API access or network connectivity.
-
----
-
-## 📈 Future Enhancements
-
-* Add enrichment (CWE mapping, EPSS scores)
-* SBOM input and analysis
-* Sigma rule trends
-* Real-time alerting
-* Enhanced caching strategies
+**Skills Demonstrated:**
+- Threat intelligence API integration
+- Real-time data visualization
+- Pandas data transformation
+- REST API consumption
+- Environment-based configuration
+- Docker containerization
 
 ---
 
-## 📝 Architecture Notes
+## 🔧 Configuration
 
-**Problem**: Tracking security trends is noisy; this dashboard normalizes public feeds for fast sense‑making.
+### Environment Variables
 
-**Solution**: Small, modular Streamlit app with clear data contracts and caching.
+The app uses `.env` file for configuration:
 
-**Skills Shown**: API hygiene, data modeling, plotting, error handling, config management, ethical stance.
+```env
+OTX_API_KEY=        # Optional - increases rate limits
+IPINFO_TOKEN=       # Optional - enables IP geolocation
+```
+
+### Customization
+
+Edit `app.py` to customize:
+- Default time window (currently 24 hours)
+- Max pages to fetch (currently 6)
+- Cache TTL (currently 60 seconds)
+- Number of top items displayed
+- Chart types and styles
 
 ---
 
-## MIT License
+## 🚀 Deployment Tips
+
+### Local Development
+```bash
+streamlit run app.py
+```
+
+### Production Deployment
+```bash
+streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+```
+
+### Streamlit Cloud
+1. Push to GitHub
+2. Connect Streamlit Cloud account
+3. Add secrets in Streamlit Cloud UI:
+   - `OTX_API_KEY`
+   - `IPINFO_TOKEN`
+
+---
+
+## 📝 Portfolio Tips
+
+* **Screenshot Examples**: Capture dashboard with various threat types
+* **Demo Video**: Record a Loom showing real-time threat analysis
+* **LinkedIn Post**: Highlight technical decisions and learning outcomes
+* **Blog Post**: Explain OTX integration and threat intelligence concepts
+* **Resume Bullet**: "Built real-time threat intelligence dashboard analyzing 1000+ IoCs/hour"
+
+---
+
+## 🔍 Sample Use Cases
+
+1. **Security Research**: Analyze trending malware families and campaigns
+2. **Threat Hunting**: Identify emerging indicators relevant to your environment
+3. **Portfolio Project**: Demonstrate threat intelligence and data visualization skills
+4. **Learning Tool**: Understand real-world threat landscape and IoC types
+5. **CTI Practice**: Practice cyber threat intelligence analysis workflows
+
+---
+
+## 🛠️ Future Enhancements
+
+- [ ] Export IoCs to CSV/JSON for import into SIEM
+- [ ] Integration with VirusTotal for file hash enrichment
+- [ ] MITRE ATT&CK framework mapping
+- [ ] Historical trend analysis and time series
+- [ ] Custom pulse subscriptions
+- [ ] Webhook notifications for specific threat types
+- [ ] Integration with STIX/TAXII feeds
+
+---
+
+## 📚 Resources
+
+- [AlienVault OTX Documentation](https://otx.alienvault.com/api)
+- [IPInfo API Docs](https://ipinfo.io/developers)
+- [Streamlit Documentation](https://docs.streamlit.io)
+- [MITRE ATT&CK Framework](https://attack.mitre.org/)
+
+---
+
+## ⚖️ MIT License
 
 ```text
 MIT License
@@ -175,3 +274,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+**Built with ❤️ for the cybersecurity community**
