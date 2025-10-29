@@ -33,19 +33,34 @@ else:
 # Fetch latest pulses + IoCs
 # --------------------------
 def get_pulses_page(page: int = 1):
-    # Public 'pulses' lists newest first. If you're authenticated, you can also use /pulses/subscribed
-    url = f"{BASE}/pulses/subscribed?page={page}" if OTX_KEY else f"{BASE}/pulses/activity?page={page}"
+    # Use subscribed for authenticated, activity for public
+    if OTX_KEY:
+        url = f"{BASE}/pulses/subscribed?page={page}&limit=50"
+    else:
+        # For public access without API key, use the activity endpoint
+        url = f"{BASE}/pulses/activity?page={page}&limit=50"
+
     try:
         r = requests.get(url, headers=HEADERS, timeout=20)
         r.raise_for_status()
         return r.json()
     except requests.exceptions.HTTPError as e:
-        st.error(f"HTTP Error {e.response.status_code}: {e.response.text}")
-        st.error(f"URL attempted: {url}")
-        st.error(f"API Key present: {'Yes' if OTX_KEY else 'No'}")
+        st.error(f"❌ HTTP Error {e.response.status_code}")
+        st.error(f"URL: {url}")
+        st.error(f"Response: {e.response.text[:500]}")
+        # Fallback: try without page parameter
+        if "page=" in url:
+            try:
+                fallback_url = url.split("?")[0]
+                st.info(f"Trying fallback URL: {fallback_url}")
+                r2 = requests.get(fallback_url, headers=HEADERS, timeout=20)
+                r2.raise_for_status()
+                return r2.json()
+            except:
+                pass
         raise
     except Exception as e:
-        st.error(f"Error fetching pulses: {str(e)}")
+        st.error(f"❌ Error: {str(e)}")
         raise
 
 @st.cache_data(ttl=60)
@@ -63,7 +78,13 @@ def fetch_iocs(hours_back: int = 24, max_pages: int = 5) -> pd.DataFrame:
             if not ts_str:
                 continue
             try:
-                ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+                # Parse timestamp and ensure it's timezone-aware
+                if ts_str.endswith("Z"):
+                    ts_str = ts_str[:-1] + "+00:00"
+                ts = datetime.fromisoformat(ts_str)
+                # Ensure cutoff and ts are both timezone-aware for comparison
+                if ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=timezone.utc)
             except Exception:
                 continue
             # Stop if pulse older than cutoff (pages are time-sorted)
