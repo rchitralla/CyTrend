@@ -15,18 +15,25 @@ A Streamlit dashboard that visualizes **near-real-time cybersecurity threat indi
 * **Configurable Lookback**: Analyze threats from last 1-72 hours
 
 ### Interactive Features
-* **🔍 Indicator Lookup**: Search OTX database for specific IPs, domains, URLs, or file hashes
+* **🔍 Pulse Search**: Search OTX threat database by keyword (ransomware, APT28, specific campaigns)
+* **🔎 Indicator Lookup**: Deep inspection of specific IPs, domains, URLs, or file hashes
+  - Shows pulse count and associated threat reports
+  - Optional malware analysis with AV detections
+  - Lists recent pulses mentioning the indicator
 * **📥 CSV Export**: Download full dataset with timestamp for SIEM integration
-* **🔎 Real-time Filtering**: Search and filter indicators by IP, domain, tag, or type
+* **🔍 Real-time Filtering**: Search and filter indicators by IP, domain, tag, or type
 * **📊 Interactive Charts**: Bar charts for indicator types, threat tags, and geolocation
 * **⚙️ Customizable Views**: Adjust time windows and data volume on-the-fly
+* **📅 Events Timeline**: Live feed of recent pulse activity (creates/updates with timestamps)
 
 ### User Experience
 * **Non-Technical Friendly**: Plain English explanations throughout the dashboard
+* **👤 User Profile**: Displays your OTX username, member since date, followers, and subscriptions
 * **📚 Built-in Glossary**: Sidebar help explaining key cybersecurity concepts
 * **💡 Contextual Tips**: Every chart and metric includes "what this means" captions
 * **🎯 Actionable Insights**: Clear guidance on what to do with the data
 * **✅ Status Indicators**: Visual confirmation of API key status and data loading
+* **⏰ Human Timestamps**: Relative time displays (5m ago, 2h ago, 3d ago)
 
 > **Ethical use only.** For learning, research, and defensive security on authorized systems.
 
@@ -138,11 +145,29 @@ tldextract
 - **Filterable Table**: Real-time search across 500+ indicators
 
 ### Sidebar Tools
+- **👤 User Profile**: View your OTX account details (requires API key)
+  - Username and member since date
+  - Follower and subscription counts
 - **📚 Glossary**: Plain-English explanations of cybersecurity terms
-- **🔍 Indicator Lookup**: Check if a specific IP/domain/hash is known malicious
+- **🔍 Pulse Search**: Search threat intelligence by keyword
+  - Find pulses about specific malware, APT groups, or campaigns
+  - Shows top 5 results with descriptions and indicator counts
+  - Example searches: "ransomware", "APT28", "phishing"
+- **🔎 Indicator Lookup**: Deep inspection of specific indicators
   - Supports IPv4, domains, URLs, and file hashes
-  - Shows pulse count and references from OTX
+  - Shows pulse count and associated threat reports
+  - Optional malware analysis with AV detection results
+  - Lists top 3 recent pulses mentioning the indicator
 - **⚙️ Settings Guide**: Contextual help for all controls
+
+### Events Timeline (API Key Required)
+- **📅 Recent Activity Feed**: Live stream of the last 10 pulse events
+- **Action Indicators**: Visual icons for different event types
+  - 🆕 New pulse created
+  - 📝 Pulse updated/modified
+  - 🔄 Other pulse actions
+- **Human-Readable Timestamps**: Shows "5m ago", "2h ago", "3d ago" format
+- **Author Attribution**: See which researchers are actively contributing
 
 ### Data Management
 - **CSV Export**: Download timestamped datasets for SIEM/analysis tools
