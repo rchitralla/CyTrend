@@ -1,0 +1,10 @@
+[api]
+nvd_api_key = ""         # optional
+abuseipdb_key = ""       # optional
+
+[feeds]
+# Add any RSS/Atom vendor/security feeds you care about
+urls = [
+  "https://example.com/security/rss",
+  "https://another.example/advisories.atom"
+]
