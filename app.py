@@ -27,6 +27,18 @@ st.caption("Track cybersecurity threats as they emerge from the global security 
 st.sidebar.header("📊 Dashboard Status")
 if OTX_KEY:
     st.sidebar.success("✅ OTX API Key loaded")
+    # Fetch user profile info
+    try:
+        user_resp = requests.get(f"{BASE}/user/me", headers=HEADERS, timeout=5)
+        if user_resp.status_code == 200:
+            user_data = user_resp.json()
+            with st.sidebar.expander("👤 Your OTX Profile"):
+                st.write(f"**Username**: {user_data.get('username', 'N/A')}")
+                st.write(f"**Member since**: {user_data.get('member_since', 'N/A')[:10]}")
+                st.write(f"**Follower count**: {user_data.get('follower_count', 0)}")
+                st.write(f"**Subscriptions**: {user_data.get('subscription_count', 0)}")
+    except:
+        pass
 else:
     st.sidebar.warning("⚠️ No OTX API Key (using public access)")
 
@@ -55,28 +67,80 @@ with st.sidebar.expander("🔍 How to use this"):
     4. **Search for specific indicators** to check if something is known malicious
     """)
 
-# Add indicator lookup feature
+# Add pulse search feature
+with st.sidebar.expander("🔍 Search Threat Pulses"):
+    st.caption("Search OTX for pulses containing specific keywords")
+    search_query = st.text_input("Search keyword (e.g., 'ransomware', 'APT28'):", key="pulse_search")
+    if st.button("Search Pulses", key="btn_pulse_search"):
+        if search_query:
+            with st.spinner(f"Searching for '{search_query}'..."):
+                try:
+                    r = requests.get(f"{BASE}/search/pulses",
+                                   params={"q": search_query, "limit": 10},
+                                   headers=HEADERS, timeout=10)
+                    if r.status_code == 200:
+                        results = r.json().get("results", [])
+                        if results:
+                            st.success(f"✅ Found {len(results)} pulses")
+                            for pulse in results[:5]:
+                                st.markdown(f"**{pulse.get('name')}**")
+                                st.caption(f"By: {pulse.get('author_name')} | {pulse.get('indicator_count', 0)} indicators")
+                                if pulse.get('description'):
+                                    st.write(pulse['description'][:200] + "...")
+                                st.markdown("---")
+                        else:
+                            st.info("No pulses found for this search")
+                    else:
+                        st.warning("Search failed or requires API key")
+                except Exception as e:
+                    st.error(f"Error: {str(e)}")
+
+# Add indicator lookup feature with enhanced details
 with st.sidebar.expander("🔎 Lookup Specific Indicator"):
     lookup_type = st.selectbox("Type:", ["IPv4", "Domain", "URL", "File Hash"])
-    lookup_value = st.text_input("Enter value to lookup:")
-    if st.button("Search OTX"):
+    lookup_value = st.text_input("Enter value to lookup:", key="indicator_lookup")
+    show_details = st.checkbox("Show malware analysis", value=False)
+
+    if st.button("Search OTX", key="btn_indicator_search"):
         if lookup_value:
             with st.spinner(f"Searching for {lookup_value}..."):
                 try:
-                    lookup_map = {
-                        "IPv4": f"{BASE}/indicators/IPv4/{lookup_value}/general",
-                        "Domain": f"{BASE}/indicators/domain/{lookup_value}/general",
-                        "URL": f"{BASE}/indicators/url/{lookup_value}/general",
-                        "File Hash": f"{BASE}/indicators/file/{lookup_value}/general"
+                    type_map = {
+                        "IPv4": "IPv4",
+                        "Domain": "domain",
+                        "URL": "url",
+                        "File Hash": "file"
                     }
-                    r = requests.get(lookup_map[lookup_type], headers=HEADERS, timeout=10)
+                    indicator_type = type_map[lookup_type]
+
+                    # Get general info
+                    r = requests.get(f"{BASE}/indicators/{indicator_type}/{lookup_value}/general",
+                                   headers=HEADERS, timeout=10)
                     if r.status_code == 200:
                         data = r.json()
                         st.success(f"✅ Found in OTX database!")
-                        st.json({
-                            "Pulse Count": data.get("pulse_info", {}).get("count", 0),
-                            "References": data.get("pulse_info", {}).get("references", [])[:3]
-                        })
+
+                        pulse_info = data.get("pulse_info", {})
+                        st.write(f"**Pulse Count**: {pulse_info.get('count', 0)}")
+
+                        if pulse_info.get('pulses'):
+                            st.write("**Recent Pulses**:")
+                            for p in pulse_info['pulses'][:3]:
+                                st.caption(f"• {p.get('name', 'Unknown')}")
+
+                        # Get malware analysis if requested
+                        if show_details:
+                            try:
+                                mal_r = requests.get(f"{BASE}/indicators/{indicator_type}/{lookup_value}/malware",
+                                                   headers=HEADERS, timeout=10)
+                                if mal_r.status_code == 200:
+                                    malware = mal_r.json()
+                                    if malware.get('data'):
+                                        st.write("**Malware Analysis**:")
+                                        for m in malware['data'][:3]:
+                                            st.caption(f"🦠 {m.get('detections', {}).get('avast', 'Unknown malware')}")
+                            except:
+                                pass
                     else:
                         st.info("Not found in OTX (could be benign or not yet reported)")
                 except Exception as e:
@@ -274,6 +338,55 @@ with col_exp2:
         mime="text/csv",
         help="Download all indicators as a CSV file"
     )
+
+# --------------------------
+# Events Timeline
+# --------------------------
+if OTX_KEY:
+    st.markdown("---")
+    st.subheader("📅 Recent Pulse Activity Timeline")
+    st.caption("💡 **Latest updates**: Shows the most recent changes and additions to threat intelligence pulses")
+
+    try:
+        events_resp = requests.get(f"{BASE}/pulses/events", headers=HEADERS, timeout=10)
+        if events_resp.status_code == 200:
+            events = events_resp.json().get("results", [])[:10]
+            if events:
+                for event in events:
+                    event_time = event.get("created", "")
+                    if event_time:
+                        try:
+                            evt_dt = datetime.fromisoformat(event_time.replace("Z", "+00:00"))
+                            time_ago = datetime.now(timezone.utc) - evt_dt
+                            if time_ago.days > 0:
+                                time_str = f"{time_ago.days}d ago"
+                            elif time_ago.seconds > 3600:
+                                time_str = f"{time_ago.seconds // 3600}h ago"
+                            else:
+                                time_str = f"{time_ago.seconds // 60}m ago"
+                        except:
+                            time_str = "recently"
+
+                        action = event.get("action", "updated")
+                        pulse_name = event.get("object_title", "Unknown pulse")
+                        author = event.get("author", {}).get("username", "Unknown")
+
+                        col_timeline1, col_timeline2 = st.columns([1, 5])
+                        with col_timeline1:
+                            st.caption(f"⏰ {time_str}")
+                        with col_timeline2:
+                            if action == "create":
+                                st.write(f"🆕 **New pulse**: {pulse_name}")
+                            elif action == "modify":
+                                st.write(f"📝 **Updated**: {pulse_name}")
+                            else:
+                                st.write(f"🔄 **{action}**: {pulse_name}")
+                            st.caption(f"by {author}")
+                        st.markdown("---")
+            else:
+                st.info("No recent events available")
+    except Exception as e:
+        st.info("Events timeline unavailable (requires OTX API key)")
 
 # --------------------------
 # "Most common right now" views
