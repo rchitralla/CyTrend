@@ -5,9 +5,16 @@ import streamlit as st
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 
+# Load from .env (local) or st.secrets (Streamlit Cloud)
 load_dotenv()
-OTX_KEY = os.getenv("OTX_API_KEY")
-IPINFO_TOKEN = os.getenv("IPINFO_TOKEN")
+try:
+    # Try Streamlit secrets first (for Streamlit Cloud)
+    OTX_KEY = st.secrets.get("OTX_API_KEY", os.getenv("OTX_API_KEY"))
+    IPINFO_TOKEN = st.secrets.get("IPINFO_TOKEN", os.getenv("IPINFO_TOKEN"))
+except Exception:
+    # Fall back to environment variables
+    OTX_KEY = os.getenv("OTX_API_KEY")
+    IPINFO_TOKEN = os.getenv("IPINFO_TOKEN")
 
 BASE = "https://otx.alienvault.com/api/v1"
 HEADERS = {"X-OTX-API-KEY": OTX_KEY or "", "User-Agent": "CommonThreatsRT/1.0"}
@@ -16,15 +23,30 @@ st.set_page_config(page_title="Common Threats — Live", layout="wide")
 st.title("🔴 Common Threats — Near-Real-Time (OTX)")
 st.caption("Counts from latest OTX pulses. Refresh interval is configurable below. No binaries fetched; IoCs only.")
 
+# Show API key status
+if OTX_KEY:
+    st.sidebar.success("✅ OTX API Key loaded")
+else:
+    st.sidebar.warning("⚠️ No OTX API Key (using public access)")
+
 # --------------------------
 # Fetch latest pulses + IoCs
 # --------------------------
 def get_pulses_page(page: int = 1):
     # Public 'pulses' lists newest first. If you're authenticated, you can also use /pulses/subscribed
-    url = f"{BASE}/pulses?page={page}"
-    r = requests.get(url, headers=HEADERS, timeout=20)
-    r.raise_for_status()
-    return r.json()
+    url = f"{BASE}/pulses/subscribed?page={page}" if OTX_KEY else f"{BASE}/pulses/activity?page={page}"
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=20)
+        r.raise_for_status()
+        return r.json()
+    except requests.exceptions.HTTPError as e:
+        st.error(f"HTTP Error {e.response.status_code}: {e.response.text}")
+        st.error(f"URL attempted: {url}")
+        st.error(f"API Key present: {'Yes' if OTX_KEY else 'No'}")
+        raise
+    except Exception as e:
+        st.error(f"Error fetching pulses: {str(e)}")
+        raise
 
 @st.cache_data(ttl=60)
 def fetch_iocs(hours_back: int = 24, max_pages: int = 5) -> pd.DataFrame:

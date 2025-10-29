@@ -200,11 +200,30 @@ streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 ```
 
 ### Streamlit Cloud
-1. Push to GitHub
-2. Connect Streamlit Cloud account
-3. Add secrets in Streamlit Cloud UI:
-   - `OTX_API_KEY`
-   - `IPINFO_TOKEN`
+
+1. **Push to GitHub**
+   ```bash
+   git push origin main
+   ```
+
+2. **Deploy on Streamlit Cloud**
+   - Go to [share.streamlit.io](https://share.streamlit.io)
+   - Click "New app"
+   - Select your GitHub repository and branch
+   - Set main file path to `app.py`
+
+3. **Add Secrets**
+   - In Streamlit Cloud, click "⚙️ Settings" → "Secrets"
+   - Add your API keys in TOML format:
+   ```toml
+   OTX_API_KEY = "your_otx_api_key_here"
+   IPINFO_TOKEN = "your_ipinfo_token_here"
+   ```
+   - Click "Save"
+
+4. **Verify Setup**
+   - Check the sidebar for "✅ OTX API Key loaded"
+   - If you see "⚠️ No OTX API Key", check your secrets configuration
 
 ---
 
