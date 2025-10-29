@@ -6,13 +6,27 @@ A Streamlit dashboard that visualizes **near-real-time cybersecurity threat indi
 
 ## ✨ Features
 
+### Core Threat Intelligence
 * **Live Threat Indicators**: Fetches latest IoCs (IPs, domains, URLs, hashes) from OTX public pulses
 * **Threat Tag Analysis**: Identifies trending malware families and threat types
 * **Domain Intelligence**: Extracts and analyzes domains from URL indicators
 * **IP Geolocation**: Optional enrichment with country and ASN data via IPInfo
-* **Auto-Refresh**: Configurable time window with automatic cache expiration
+* **Auto-Refresh**: Configurable time window with automatic 60s cache expiration
 * **Configurable Lookback**: Analyze threats from last 1-72 hours
-* **Reproducible**: Works with public OTX data; enhanced with API keys
+
+### Interactive Features
+* **🔍 Indicator Lookup**: Search OTX database for specific IPs, domains, URLs, or file hashes
+* **📥 CSV Export**: Download full dataset with timestamp for SIEM integration
+* **🔎 Real-time Filtering**: Search and filter indicators by IP, domain, tag, or type
+* **📊 Interactive Charts**: Bar charts for indicator types, threat tags, and geolocation
+* **⚙️ Customizable Views**: Adjust time windows and data volume on-the-fly
+
+### User Experience
+* **Non-Technical Friendly**: Plain English explanations throughout the dashboard
+* **📚 Built-in Glossary**: Sidebar help explaining key cybersecurity concepts
+* **💡 Contextual Tips**: Every chart and metric includes "what this means" captions
+* **🎯 Actionable Insights**: Clear guidance on what to do with the data
+* **✅ Status Indicators**: Visual confirmation of API key status and data loading
 
 > **Ethical use only.** For learning, research, and defensive security on authorized systems.
 
@@ -110,24 +124,36 @@ tldextract
 
 ## 🎯 Dashboard Features
 
-### Key Metrics
-- Unique indicator count
-- Indicator types distribution
-- Pulse count and authors
-- Time span of analyzed data
+### Key Metrics Dashboard
+- **Unique Indicators**: Total count of distinct malicious items discovered
+- **Indicator Types**: Number of different categories (IPs, domains, hashes, etc.)
+- **Pulse Count**: Number of threat reports from the security community
+- **Time Span**: Coverage period of the dataset with UTC timestamps
 
-### Visualizations
-- **Top Indicator Types**: Bar chart of most common IoC types (IP, domain, URL, hash)
-- **Threat Tags**: Top malware families and threat classifications
-- **Domain Analysis**: Most frequently seen malicious domains
-- **Geolocation**: Country distribution of malicious IPs (when enriched)
-- **Latest Indicators**: Real-time table of newest IoCs
+### Interactive Visualizations
+- **Top Indicator Types**: Bar chart showing most common IoC categories
+- **Threat Tags Cloud**: Top 15 malware families and attack types currently active
+- **Domain Analysis**: Most frequently reported malicious domains
+- **Geolocation Heatmap**: Country distribution of attack sources (when enriched)
+- **Filterable Table**: Real-time search across 500+ indicators
+
+### Sidebar Tools
+- **📚 Glossary**: Plain-English explanations of cybersecurity terms
+- **🔍 Indicator Lookup**: Check if a specific IP/domain/hash is known malicious
+  - Supports IPv4, domains, URLs, and file hashes
+  - Shows pulse count and references from OTX
+- **⚙️ Settings Guide**: Contextual help for all controls
+
+### Data Management
+- **CSV Export**: Download timestamped datasets for SIEM/analysis tools
+- **Real-time Filter**: Search indicators by IP, domain, tag, or type
+- **Auto-refresh**: Data updates every 60 seconds automatically
+- **Manual Refresh**: Force immediate cache clear and reload
 
 ### Controls
-- **Look-back Window**: 1-72 hours of historical data
-- **Max Pages**: Control API pagination (1-15 pages)
-- **Force Refresh**: Manual cache invalidation
-- **IP Enrichment Toggle**: Enable/disable geolocation lookups
+- **Look-back Window**: 1-72 hours (slider)
+- **Max Pages**: 1-15 pages of threat data (controls API pagination)
+- **IP Enrichment**: Optional geolocation toggle (requires IPInfo token)
 
 ---
 
