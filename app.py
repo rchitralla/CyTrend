@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
+import history_manager
 
 # Load from .env (local) or st.secrets (Streamlit Cloud)
 load_dotenv()
@@ -307,19 +308,54 @@ is_url = df["indicator_type"].str.contains("url", na=False)
 df.loc[is_url, "domain"] = df.loc[is_url, "indicator"].apply(extract_domain)
 
 # --------------------------
-# KPIs
+# Historical Trend Analysis
+# --------------------------
+# Save today's snapshot (only saves once per day)
+snapshot_saved = history_manager.save_snapshot(df)
+if snapshot_saved:
+    st.toast("📸 Daily snapshot saved for trend analysis!")
+
+# Load historical data
+historical_snapshots = history_manager.load_snapshots(days_back=30)
+trends = history_manager.calculate_trends(historical_snapshots) if len(historical_snapshots) >= 2 else None
+
+# --------------------------
+# KPIs with Trend Indicators
 # --------------------------
 st.markdown("---")
 st.subheader("📈 Key Metrics")
-st.caption("**Quick summary**: How many threats were found and what time period they cover")
+if trends:
+    st.caption(f"**Quick summary** with trends from the last {trends['days_tracked']} days ({trends['oldest_date']} to {trends['newest_date']})")
+else:
+    st.caption("**Quick summary**: How many threats were found and what time period they cover")
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Unique indicators", df["indicator"].nunique(),
-         help="Total number of different suspicious items (IPs, domains, etc.)")
+
+# Show metrics with trend deltas if available
+unique_count = df["indicator"].nunique()
+pulse_count = df["pulse_id"].nunique()
+
+if trends:
+    k1.metric(
+        "Unique indicators",
+        unique_count,
+        delta=f"{trends['indicator_change_pct']:+.1f}% vs yesterday",
+        help="Total number of different suspicious items (IPs, domains, etc.)"
+    )
+    k3.metric(
+        "Unique pulses",
+        pulse_count,
+        delta=f"{trends['pulse_change_pct']:+.1f}% vs yesterday",
+        help="Number of threat reports from security researchers"
+    )
+else:
+    k1.metric("Unique indicators", unique_count,
+             help="Total number of different suspicious items (IPs, domains, etc.)")
+    k3.metric("Unique pulses", pulse_count,
+             help="Number of threat reports from security researchers")
+
 k2.metric("Indicator types", df["indicator_type"].nunique(),
          help="How many different categories (IP, domain, URL, file hash, etc.)")
-k3.metric("Unique pulses", df["pulse_id"].nunique(),
-         help="Number of threat reports from security researchers")
 k4.metric("Time span", f"{df['pulse_time'].min().strftime('%Y-%m-%d %H:%M')} → {df['pulse_time'].max().strftime('%Y-%m-%d %H:%M')} UTC",
          help="Oldest to newest threat report in this dataset")
 
@@ -338,6 +374,78 @@ with col_exp2:
         mime="text/csv",
         help="Download all indicators as a CSV file"
     )
+
+# --------------------------
+# Historical Trends Visualization
+# --------------------------
+if len(historical_snapshots) >= 2:
+    st.markdown("---")
+    st.subheader("📊 Historical Trend Analysis")
+    st.caption(f"💡 **Why this matters**: See if threats are increasing or decreasing over the last {trends['days_tracked']} days. Helps spot campaign spikes and seasonal patterns.")
+
+    # Get timeseries data
+    trend_df = history_manager.get_trend_timeseries(historical_snapshots)
+
+    if not trend_df.empty:
+        # Overall trends
+        col_trend1, col_trend2 = st.columns(2)
+
+        with col_trend1:
+            st.markdown("#### 📈 Indicator Volume Over Time")
+            st.caption("Total number of threat indicators reported each day")
+            st.line_chart(trend_df.set_index('date')['total_indicators'])
+
+        with col_trend2:
+            st.markdown("#### 📋 Pulse Activity Over Time")
+            st.caption("Number of threat intelligence reports published each day")
+            st.line_chart(trend_df.set_index('date')['pulses'])
+
+        # Tag trends
+        st.markdown("#### 🏷️ Top Threat Tag Trends")
+        st.caption("How specific threat types are trending over time (ransomware, phishing, etc.)")
+
+        tag_trend_df = history_manager.get_tag_trends(historical_snapshots, top_n=8)
+        if not tag_trend_df.empty and len(tag_trend_df.columns) > 1:
+            st.line_chart(tag_trend_df.set_index('date'))
+
+        # Emerging and declining threats
+        st.markdown("---")
+        col_emer1, col_emer2 = st.columns(2)
+
+        with col_emer1:
+            st.markdown("#### 🔺 Emerging Threats")
+            st.caption("New threat tags appearing in the last 24 hours")
+            if trends['emerging_tags']:
+                for tag in trends['emerging_tags']:
+                    st.write(f"🆕 **{tag}**")
+            else:
+                st.info("No new emerging threats detected")
+
+        with col_emer2:
+            st.markdown("#### 🔻 Declining Threats")
+            st.caption("Threat tags no longer appearing (campaign ended or reduced)")
+            if trends['declining_tags']:
+                for tag in trends['declining_tags']:
+                    st.write(f"📉 **{tag}**")
+            else:
+                st.info("No declining threats detected")
+
+        # Stats summary
+        st.markdown("---")
+        st.info(f"""
+        **📊 Trend Summary**: Tracking data from {trends['oldest_date']} to {trends['newest_date']}
+        - Indicator volume change: **{trends['indicator_change_pct']:+.1f}%**
+        - Pulse activity change: **{trends['pulse_change_pct']:+.1f}%**
+        - Days of history: **{trends['days_tracked']} days**
+        - Snapshots are saved daily at first run each day
+        """)
+
+elif len(historical_snapshots) == 1:
+    st.markdown("---")
+    st.info("📸 **Historical tracking started!** Check back tomorrow to see trend analysis. Snapshots are captured daily.")
+else:
+    st.markdown("---")
+    st.info("📸 **No historical data yet**. Run the dashboard daily to build trend history. Your first snapshot is being saved now!")
 
 # --------------------------
 # Events Timeline

@@ -14,6 +14,16 @@ A Streamlit dashboard that visualizes **near-real-time cybersecurity threat indi
 * **Auto-Refresh**: Configurable time window with automatic 60s cache expiration
 * **Configurable Lookback**: Analyze threats from last 1-72 hours
 
+### Historical Trend Analysis 📊 **NEW!**
+* **📈 Automated Snapshots**: Captures daily snapshots of threat data automatically
+* **Trend Indicators**: Shows ↑↓ percentage changes in metrics compared to yesterday
+* **Line Charts**: Visual trends for indicator volume and pulse activity over 30 days
+* **Tag Trends**: Track how specific threats (ransomware, phishing) evolve over time
+* **Emerging Threats**: Automatically identifies new threat tags appearing
+* **Declining Threats**: Detects threats that are no longer active
+* **Campaign Detection**: Spot spikes that indicate active attack campaigns
+* **Historical Context**: Understand if current activity is normal or unusual
+
 ### Interactive Features
 * **🔍 Pulse Search**: Search OTX threat database by keyword (ransomware, APT28, specific campaigns)
 * **🔎 Indicator Lookup**: Deep inspection of specific IPs, domains, URLs, or file hashes
@@ -168,6 +178,17 @@ tldextract
   - 🔄 Other pulse actions
 - **Human-Readable Timestamps**: Shows "5m ago", "2h ago", "3d ago" format
 - **Author Attribution**: See which researchers are actively contributing
+
+### Historical Trend Analysis
+- **📊 Indicator Volume Trends**: Line chart showing daily indicator counts over 30 days
+- **📋 Pulse Activity Trends**: Track threat report publication rates
+- **🏷️ Tag Trend Charts**: Multi-line visualization of top 8 threat tags over time
+- **🔺 Emerging Threats Section**: Highlights new threat tags (e.g., new ransomware variant)
+- **🔻 Declining Threats Section**: Shows threats no longer appearing (campaign ended)
+- **Trend Summary**: Percentage changes, date ranges, and snapshot counts
+- **Automatic Snapshots**: Saves data once per day, builds 30-day history
+- **Delta Indicators**: Metrics show ↑/↓ with percentage changes
+- **Demo Data Included**: 7 days of sample snapshots for immediate demonstration
 
 ### Data Management
 - **CSV Export**: Download timestamped datasets for SIEM/analysis tools

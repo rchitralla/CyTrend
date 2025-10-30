@@ -1,0 +1,24 @@
+{
+  "timestamp": "2025-10-24T14:44:46.745953+00:00",
+  "date": "2025-10-24",
+  "total_indicators": 5800,
+  "unique_indicators": 4059,
+  "indicator_types": {
+    "ipv4": 2320,
+    "domain": 1450,
+    "url": 1160,
+    "filehash-sha256": 870
+  },
+  "top_tags": {
+    "ransomware": 157,
+    "phishing": 126,
+    "malware": 105,
+    "apt28": 47,
+    "cobalt_strike": 31,
+    "emotet": 22,
+    "trojan": 84,
+    "botnet": 42
+  },
+  "pulses": 155,
+  "indicators_sample": []
+}
